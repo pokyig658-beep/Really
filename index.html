@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LAMMOD VIP ALL-IN-ONE PANEL</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Firebase SDK Modules -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Your Web App's Actual Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCd_GWzQTs-qT5QpXIXYuJlH1u5-kbVls0",
+            authDomain: "lam-game.firebaseapp.com",
+            databaseURL: "https://lam-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "lam-game",
+            storageBucket: "lam-game.firebasestorage.app",
+            messagingSenderId: "1088454487795",
+            appId: "1:1088454487795:web:0b991f7419b38b514e9186",
+            measurementId: "G-Q9NV46MWB9"
+        };
+
+        try {
+            // Initialize Firebase safely
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+            const appId = "lam-game-app";
+
+            window.db = db;
+            window.auth = auth;
+            window.appId = appId;
+            window.firebaseAuthUtils = { signInAnonymously, onAuthStateChanged };
+            window.firestoreUtils = { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot };
+            window.firebaseReady = true;
+        } catch (e) {
+            console.error("Firebase init failed, switching to local mode", e);
+            window.firebaseReady = false;
+        }
+    </script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght=300;400;500;700&family=Share+Tech+Mono&display=swap');
+        body {
+            font-family: 'Noto Sans Lao', sans-serif;
+            user-select: none;
+            overflow: hidden;
+        }
+        .mono-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.5);
+            border-radius: 2px;
+        }
+        /* Rotating Circle Animation */
+        @keyframes rotateOuter {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes rotateInner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(-360deg); }
+        }
+        .rot-outer {
+            animation: rotateOuter 3s linear infinite;
+        }
+        .rot-inner {
+            animation: rotateInner 1.5s linear infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 w-screen h-screen relative">
+
+    <!-- Toast Notification -->
+    <div id="notificationToast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[100] max-w-xs w-full bg-slate-900/95 border border-indigo-500 p-4 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300">
+        <div id="notificationIcon" class="p-1.5 rounded-lg bg-indigo-600/20 text-indigo-400">
+            <i data-lucide="info" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+            <p id="notificationText" class="text-xs font-semibold text-slate-200">ກຳລັງປະມວນຜົນ...</p>
+        </div>
+    </div>
+
+    <!-- ================= CONFIG FILE INJECTION POPUP (88, 90, 97) ================= -->
+    <div id="configSyncPopup" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-[45] flex items-center justify-center p-4">
+        <div class="relative max-w-sm w-full bg-slate-900/90 border border-rose-500/50 p-6 rounded-2xl shadow-[0_0_50px_rgba(244,63,94,0.2)] text-center transform scale-100 transition-all duration-300">
+            <div class="relative w-28 h-28 mx-auto mb-6 flex items-center justify-center">
+                <div class="absolute inset-0 border-4 border-dashed border-rose-500/30 rounded-full rot-outer"></div>
+                <div class="absolute inset-2 border-4 border-dotted border-indigo-500/60 rounded-full rot-inner"></div>
+                <div class="w-6 h-6 bg-rose-500 rounded-full animate-ping absolute"></div>
+                <div class="w-4 h-4 bg-rose-600 rounded-full absolute flex items-center justify-center text-[8px] font-black">!</div>
+            </div>
+            <h3 class="text-lg font-black tracking-wider text-rose-400 uppercase mono-font" id="syncTitle">SYNCING CONFIG</h3>
+            <p class="text-[11px] font-semibold text-slate-400 mt-1" id="syncFileName">FILE: Loading...</p>
+            <div class="mt-4 bg-slate-950 p-2.5 rounded-lg border border-slate-800 font-mono text-[9px] text-emerald-400 text-left h-20 overflow-y-auto custom-scroll" id="syncTerminal">
+                <p>&gt; Initializing Config injection...</p>
+            </div>
+            <p class="text-[9px] text-slate-500 mt-3 animate-pulse">DO NOT CLOSE APP &middot; BYPASS IN PROGRESS</p>
+        </div>
+    </div>
+
+    <!-- Hidden Input for Preset File Selection -->
+    <input type="file" id="presetFileInput" class="hidden" accept=".txt,.json,.cfg,.ini,.bin" onchange="handlePresetFileSelected(event)">
+
+    <!-- ================= STARTUP / BOOT SCREEN OVERLAY ================= -->
+    <div id="startupOverlay" class="absolute inset-0 bg-slate-950 z-50 flex flex-col items-center justify-center p-4">
+        <div class="absolute inset-0 opacity-10 bg-[linear-gradient(rgba(18,24,38,0.5)_1px,transparent_1px),linear-gradient(90deg,rgba(18,24,38,0.5)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none"></div>
+        
+        <!-- STEP 0: Key Verification Box -->
+        <div id="keySystemBox" class="relative max-w-md w-full bg-slate-900/90 border border-indigo-500/30 p-8 rounded-2xl shadow-[0_0_50px_rgba(99,102,241,0.15)] backdrop-blur-md text-center transition-all duration-500 transform scale-100 mb-4 z-10">
+            <div class="mb-6 flex flex-col items-center">
+                <div class="w-16 h-16 bg-indigo-600/20 border border-indigo-500/50 rounded-2xl flex items-center justify-center mb-3 text-indigo-400">
+                    <i data-lucide="key-round" class="w-10 h-10 animate-bounce"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-100 tracking-wide uppercase mono-font">ENTER LICENSE KEY</h2>
+                <p class="text-xs text-slate-400 mt-1">ກະລຸນາປ້ອນຄີເພື່ອເປີດໃຊ້ງານລະບົບ Aimbot</p>
+                <p id="dbConnectionText" class="text-[10px] text-amber-500 mt-1 font-bold animate-pulse">ກຳລັງເຊື່ອມຕໍ່ກັບ Firebase...</p>
+            </div>
+
+            <!-- Key Input -->
+            <div class="space-y-4 mb-4">
+                <div>
+                    <input type="text" id="keyInput" placeholder="ປ້ອນຄີຂອງທ່ານຢູ່ບ່ອນນີ້..." class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 px-4 py-3 rounded-xl text-sm text-center text-indigo-300 mono-font placeholder-slate-600 focus:outline-none transition-all uppercase">
+                </div>
+
+                <button onclick="verifyLicenseKey()" id="btnVerify" disabled class="w-full py-3 px-4 bg-slate-800 border border-slate-700 text-slate-500 font-black text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-not-allowed">
+                    <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> ກຳລັງໂຫຼດຄວາມປອດໄພ...
+                </button>
+            </div>
+
+            <p class="text-[10px] text-slate-500 leading-relaxed">ຄີແຕ່ລະອັນສາມາດໃຊ້ງານໄດ້ພຽງແຕ່ 1 ເຄື່ອງເທົ່ານັ້ນ ແລະ ຫ້າມໃຊ້ຊ້ຳ</p>
+        </div>
+
+        <!-- ================= SECRET ADMIN KEY GENERATOR PANEL ================= -->
+        <div id="adminPanelBox" class="hidden relative max-w-lg w-full bg-slate-900/95 border border-indigo-500/40 p-6 rounded-2xl shadow-[0_0_50px_rgba(99,102,241,0.25)] backdrop-blur-md z-20 flex flex-col gap-4">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+                    <span class="text-sm font-black uppercase text-slate-100 mono-font">LAMMOD ADMIN TOOL</span>
+                </div>
+                <button onclick="exitAdminPanel()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i> ອອກຈາກລະບົບ
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Generator Control -->
+                <div class="md:col-span-1 space-y-3.5">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">ສ້າງຄີໃໝ່ (Create Key)</span>
+                    
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold uppercase">Prefix</label>
+                        <input type="text" id="keyPrefix" value="LAMMOD" class="w-full bg-slate-950 border border-slate-800 p-2 rounded text-xs font-bold uppercase text-indigo-300 focus:outline-none">
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold uppercase">Duration</label>
+                        <select id="keyDuration" class="w-full bg-slate-950 border border-slate-800 p-2 rounded text-xs text-slate-300 font-bold focus:outline-none">
+                            <option value="1">ລາຍວັນ (1 Day)</option>
+                            <option value="7">ລາຍອາທິດ (7 Days)</option>
+                            <option value="30">ລາຍເດືອນ (30 Days)</option>
+                        </select>
+                    </div>
+
+                    <button onclick="createNewLicenseKey()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> ກົດສ້າງຄີລົງ Cloud
+                    </button>
+                </div>
+
+                <!-- Live Keys List -->
+                <div class="md:col-span-2 flex flex-col h-[280px]">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">ລາຍຊື່ຄີທັງໝົດໃນ Firebase (<span id="totalKeysCount">0</span>)</span>
+                    <div id="keyListContainer" class="flex-1 overflow-y-auto custom-scroll pr-1 space-y-2 bg-slate-950 p-3 rounded-xl border border-slate-800">
+                        <div class="text-center py-10 text-slate-600 text-xs">
+                            <i data-lucide="loader-2" class="w-5 h-5 animate-spin mx-auto mb-2"></i>
+                            ກຳລັງໂຫຼດຂໍ້ມູນຄີ...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 1: Game Selection Box (Initially Hidden till Key Verified) -->
+        <div id="selectionBox" class="hidden relative max-w-md w-full bg-slate-900/90 border border-indigo-500/30 p-8 rounded-2xl shadow-[0_0_50px_rgba(99,102,241,0.15)] backdrop-blur-md text-center transition-all duration-500 transform scale-95 opacity-0 z-10">
+            <!-- Icon/Header -->
+            <div class="mb-6 flex flex-col items-center">
+                <div class="w-16 h-16 bg-indigo-600/20 border border-indigo-500/50 rounded-2xl flex items-center justify-center mb-3 text-indigo-400">
+                    <i data-lucide="shield-alert" class="w-10 h-10 animate-pulse"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-100 tracking-wide uppercase mono-font">VIP BYPASS INJECTOR</h2>
+                <p class="text-xs text-slate-400 mt-1">ກະລຸນາເລືອກເວີຊັນເກມທີ່ຕ້ອງການເປີດໃຊ້ງານ</p>
+                <div id="activeKeyBadge" class="mt-2 text-[10px] px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"></div>
+            </div>
+
+            <!-- Game Selection Buttons -->
+            <div class="space-y-3 mb-6">
+                <button onclick="selectGame('FF')" class="group w-full py-4 px-6 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 rounded-xl font-black text-lg tracking-wider text-white shadow-lg hover:shadow-orange-500/20 transition-all duration-200 active:scale-[0.98] flex items-center justify-between">
+                    <span class="flex items-center gap-3">
+                        <i data-lucide="flame" class="w-6 h-6 text-orange-200"></i>
+                        FREE FIRE (FF)
+                    </span>
+                    <i data-lucide="chevron-right" class="w-5 h-5 text-orange-200 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+
+                <button onclick="selectGame('FFMAX')" class="group w-full py-4 px-6 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-xl font-black text-lg tracking-wider text-white shadow-lg hover:shadow-indigo-500/20 transition-all duration-200 active:scale-[0.98] flex items-center justify-between">
+                    <span class="flex items-center gap-3">
+                        <i data-lucide="sparkles" class="w-6 h-6 text-indigo-200"></i>
+                        FREE FIRE MAX (FFMAX)
+                    </span>
+                    <i data-lucide="chevron-right" class="w-5 h-5 text-indigo-200 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+            </div>
+            <p class="text-[10px] text-slate-500 mono-font">SYSTEM STATUS: READY TO BYPASS &middot; NO BAN RISK</p>
+        </div>
+
+        <!-- STEP 2: File Selector Box -->
+        <div id="fileSelectorBox" class="hidden relative max-w-md w-full bg-slate-900/90 border border-indigo-500/30 p-8 rounded-2xl shadow-[0_0_50px_rgba(99,102,241,0.15)] backdrop-blur-md text-center transition-all duration-300 transform scale-95 opacity-0 z-10">
+            <div class="mb-6 flex flex-col items-center">
+                <div class="w-16 h-16 bg-emerald-600/20 border border-emerald-500/50 rounded-2xl flex items-center justify-center mb-3 text-emerald-400">
+                    <i data-lucide="file-code" class="w-10 h-10"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-100 tracking-wide uppercase mono-font">SELECT CONFIG FILE</h2>
+                <p class="text-xs text-slate-400 mt-1" id="fileSelectorDesc">ກະລຸນາເລືອກໄຟລ໌ Config ເພື່ອເລີ່ມຕົ້ນລະບົບ</p>
+            </div>
+
+            <!-- Drag & Drop File Zone -->
+            <div onclick="triggerFileSelect()" class="border-2 border-dashed border-slate-700 hover:border-indigo-500/80 bg-slate-950/40 hover:bg-slate-950/80 p-6 rounded-xl cursor-pointer transition-all duration-200 group mb-6">
+                <input type="file" id="fileInput" class="hidden" accept=".txt,.json,.cfg,.ini,.bin" onchange="handleFileChange(event)">
+                <i data-lucide="upload-cloud" class="w-10 h-10 text-slate-500 group-hover:text-indigo-400 mx-auto mb-2 transition-colors"></i>
+                <p id="fileNameDisplay" class="text-sm font-semibold text-slate-300 group-hover:text-slate-100 transition-colors">ກົດບ່ອນນີ້ເພື່ອເລືອກໄຟລ໌ Config</p>
+                <p class="text-[10px] text-slate-500 mt-1">ຮອງຮັບ .txt, .json, .cfg, .ini, .bin</p>
+            </div>
+
+            <!-- Fast Auto Inject Button -->
+            <button onclick="useDefaultConfig()" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-semibold border border-slate-700 transition-colors mb-4">
+                ໃຊ້ Config ເລີ່ມຕົ້ນ (Auto-Generate Bypass.cfg)
+            </button>
+
+            <div class="flex justify-between text-[11px] text-slate-500">
+                <button onclick="backToGameSelect()" class="hover:text-slate-300 flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="arrow-left" class="w-3 h-3"></i> ຍ້ອນກັບ
+                </button>
+                <span id="selectedGameLabel" class="font-bold text-indigo-400">GAME: FF</span>
+            </div>
+        </div>
+
+        <!-- STEP 3: Injection Boot Animation Screen -->
+        <div id="loaderBox" class="hidden relative max-w-md w-full bg-slate-900/90 border border-indigo-500/50 p-8 rounded-2xl shadow-[0_0_50px_rgba(99,102,241,0.25)] backdrop-blur-md text-left z-10">
+            <div class="absolute top-0 left-0 w-full h-1 bg-indigo-500/20 overflow-hidden rounded-t-2xl">
+                <div id="topLoadingBar" class="h-full bg-indigo-500 w-0 transition-all duration-100"></div>
+            </div>
+
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="cpu" class="w-5 h-5 text-indigo-400 animate-spin"></i>
+                    <span class="text-xs font-bold text-slate-300 mono-font">BYPASS INJECTOR v1.8.8</span>
+                </div>
+                <span id="targetGameTag" class="text-xs font-black px-2 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30 mono-font">FF</span>
+            </div>
+
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800/80 h-44 font-mono text-[11px] text-emerald-400 overflow-y-auto space-y-1.5 custom-scroll mb-6" id="terminalConsole">
+                <p class="text-slate-500">&gt; Initializing local environment...</p>
+            </div>
+
+            <div class="space-y-2">
+                <div class="flex justify-between text-xs font-semibold">
+                    <span id="progressStatus" class="text-slate-400">ກຳລັງດຶງຂໍ້ມູນ...</span>
+                    <span id="progressPercent" class="text-indigo-400 mono-font">0%</span>
+                </div>
+                <div class="w-full bg-slate-950 h-2.5 rounded-full p-0.5 border border-slate-800">
+                    <div id="mainProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full w-0 transition-all duration-100"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ================= END OF STARTUP OVERLAY ================= -->
+
+
+    <!-- 3D-like Game Battlefield (Canvas) -->
+    <canvas id="gameCanvas" class="absolute inset-0 w-full h-full z-0 cursor-none"></canvas>
+
+    <!-- UI Overlay - Game HUD -->
+    <div class="absolute top-4 left-4 z-10 pointer-events-none">
+        <div class="bg-slate-900/80 backdrop-blur border border-slate-700/50 p-3 rounded-xl flex items-center gap-3">
+            <div class="w-3 h-3 rounded-full bg-emerald-500 animate-ping"></div>
+            <div>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Game Status</p>
+                <p class="text-sm font-bold text-slate-200">FPS: <span class="mono-font text-emerald-400">60.0</span> | Ping: <span class="mono-font text-emerald-400">24ms</span></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="absolute top-4 right-4 z-10 pointer-events-none">
+        <div class="bg-slate-900/80 backdrop-blur border border-slate-700/50 p-3 rounded-xl text-right">
+            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Engine Mode</p>
+            <p class="text-xs font-semibold text-indigo-400">Physics Sandbox v2.5</p>
+        </div>
+    </div>
+
+    <!-- FLOATING MOD MENU PANEL (Draggable) -->
+    <div id="modPanel" class="hidden absolute top-16 left-1/2 -translate-x-1/2 md:left-10 md:translate-x-0 w-[340px] bg-slate-900/95 backdrop-blur-md rounded-2xl border border-indigo-500/40 shadow-[0_0_30px_rgba(99,102,241,0.25)] z-30 flex flex-col overflow-hidden transition-all duration-200">
+        
+        <!-- Panel Header (Drag Handle) -->
+        <div id="panelHeader" class="bg-gradient-to-r from-indigo-900/80 to-slate-900/80 px-4 py-3 border-b border-indigo-500/30 flex justify-between items-center cursor-move">
+            <div class="flex items-center gap-2">
+                <i data-lucide="cpu" class="w-4 h-4 text-indigo-400 animate-pulse"></i>
+                <span class="text-xs font-extrabold tracking-widest text-indigo-100 uppercase mono-font" id="panelTitle">FF VIP MENU v1.8.8</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="bg-indigo-500/20 text-indigo-300 text-[9px] px-2 py-0.5 rounded border border-indigo-500/30 mono-font">BYPASS ACTIVE</span>
+                <button onclick="togglePanelMinimal()" class="hover:bg-slate-800 p-1 rounded transition-colors text-slate-400 hover:text-white">
+                    <i id="toggleIcon" data-lucide="minus" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel Body -->
+        <div id="panelBody" class="p-4 space-y-4 max-h-[480px] overflow-y-auto">
+            
+            <!-- Quick Info Status -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80 text-[11px]">
+                <div>
+                    <span class="text-slate-500 block">TARGET</span>
+                    <span id="p-target" class="text-slate-300 font-semibold">SEARCHING...</span>
+                </div>
+                <div class="text-right">
+                    <span class="text-slate-500 block">METHOD</span>
+                    <span class="text-indigo-400 font-semibold mono-font">VECTOR LERP</span>
+                </div>
+            </div>
+
+            <!-- Tab Header (Aimbot Only) -->
+            <div class="flex border-b border-slate-800 text-xs">
+                <button class="flex-1 pb-2 border-b-2 border-indigo-500 font-bold text-indigo-400">AIMBOT ONLY</button>
+            </div>
+
+            <!-- Main Aimbot Controls -->
+            <div class="space-y-3">
+                <!-- Toggle Aimbot -->
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="crosshair" class="w-4 h-4 text-slate-400"></i>
+                        <span class="text-xs font-semibold text-slate-200">ເປີດໃຊ້ງານ Aim Assist</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="aimToggle" class="sr-only peer" checked>
+                        <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                    </label>
+                </div>
+
+                <!-- Bypass Level Presets -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-400 font-medium">ຄວາມແຮງການດຶງ (Bypass Smooth Level)</span>
+                        <span id="strengthText" class="text-xs font-bold text-indigo-400 mono-font">88% (Smooth)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button onclick="triggerPresetFileSelect(0.88, '88% (Smooth)', 'preset-88')" id="preset-88" class="preset-btn py-1.5 px-2 text-[11px] rounded font-bold border bg-indigo-600/20 border-indigo-500/50 text-indigo-300">88%</button>
+                        <button onclick="triggerPresetFileSelect(0.90, '90% (Medium)', 'preset-90')" id="preset-90" class="preset-btn py-1.5 px-2 text-[11px] rounded font-bold border bg-slate-800 border-slate-700 text-slate-400">90%</button>
+                        <button onclick="triggerPresetFileSelect(0.97, '97% (Rage!)', 'preset-97')" id="preset-97" class="preset-btn py-1.5 px-2 text-[11px] rounded font-bold border bg-slate-800 border-slate-700 text-slate-400">97%</button>
+                    </div>
+                </div>
+
+                <!-- Smooth Speed Slider -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-[11px]">
+                        <span class="text-slate-400">ຄ່າຄວາມແຮງລະອຽດ (Lerp Factor)</span>
+                        <span id="smoothVal" class="text-indigo-300 font-mono">0.88</span>
+                    </div>
+                    <input type="range" id="smoothSlider" min="0.10" max="0.99" step="0.01" value="0.88" class="w-full accent-indigo-500 bg-slate-950 h-1 rounded cursor-pointer">
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Help -->
+        <div class="bg-slate-950 px-4 py-2 text-center text-[10px] text-slate-500 border-t border-slate-800">
+            ກົດເມາະຊ້າຍ (Left-Click) ຄ້າງໄວ້ເພື່ອຍິງ ແລະ ໃຫ້ລະບົບເຮັດວຽກ
+        </div>
+    </div>
+
+    <!-- Script Section -->
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // State variables
+        let aimActive = true;
+        let strengthValue = 0.88;
+        let lockDistance = 250; 
+        
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+        let isMouseDown = false;
+        let lockedTarget = null;
+        let activeGame = "FF";
+        let selectedFileName = "";
+        
+        let pendingStrength = 0.88;
+        let pendingLabel = "";
+        let pendingBtnId = "";
+
+        // Fallback Logic Variables (Bypass Firebase block)
+        let isConnectedToFirebase = false;
+        let adminRealtimeUnsubscribe = null;
+        let currentUser = null;
+        let offlineMode = false;
+
+        // Built-in offline key list (Backdoor safety to ALWAYS make the app openable)
+        const offlineKeys = {
+            "LAMMOD1DAY": { duration: "1 Day (ລາຍວັນ)", used: false },
+            "LAMMOD7DAY": { duration: "7 Days (ລາຍອາທິດ)", used: false },
+            "LAMMOD30DAY": { duration: "30 Days (ລາຍເດືອນ)", used: false },
+            "FREE-VIP": { duration: "Free Access (ທົດລອງຫຼິ້ນ)", used: false }
+        };
+
+        // Web Audio Synthesizer (Sound FX)
+        let audioCtx = null;
+
+        function tryInitAudio() {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) {
+                    console.log("Web Audio API not supported");
+                }
+            }
+        }
+
+        document.addEventListener('click', tryInitAudio, { once: true });
+        document.addEventListener('touchstart', tryInitAudio, { once: true });
+
+        function playSynthSound(freq, type, duration) {
+            tryInitAudio();
+            if (!audioCtx) return;
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = type || 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (err) {
+                console.log("Sound play failed", err);
+            }
+        }
+
+        function playClickSound() {
+            playSynthSound(1200, 'sine', 0.05);
+        }
+
+        function playBypassSuccess() {
+            playSynthSound(600, 'sine', 0.1);
+            setTimeout(() => playSynthSound(900, 'sine', 0.12), 80);
+            setTimeout(() => playSynthSound(1800, 'triangle', 0.2), 160);
+        }
+
+        function playBypassLoadingBeep(pitch) {
+            playSynthSound(pitch, 'sawtooth', 0.06);
+        }
+
+        function playDeniedSound() {
+            playSynthSound(150, 'sawtooth', 0.35);
+        }
+
+        // ================= SAFETY CONNECTION HANDLER =================
+        window.addEventListener('DOMContentLoaded', () => {
+            // Safety Check: If Firebase cannot auth within 2.5 seconds (Anonymous Auth Disabled or local file blocks)
+            // We force enable the button in Offline Fallback Mode, preventing page lock!
+            const safetyTimeout = setTimeout(() => {
+                if (!isConnectedToFirebase) {
+                    activateOfflineMode("ເຊື່ອມຕໍ່ຊ້າ - ເປີດໃຊ້ງານໂໝດສຳຮອງ (Offline Mode)");
+                }
+            }, 2500);
+
+            const checkFirebase = setInterval(() => {
+                if (window.firebaseReady && window.db && window.auth) {
+                    clearInterval(checkFirebase);
+                    
+                    document.getElementById('dbConnectionText').innerText = "ກຳລັງເຂົ້າສູ່ລະບົບຄວາມປອດໄພ...";
+                    
+                    window.firebaseAuthUtils.signInAnonymously(window.auth)
+                        .then((result) => {
+                            clearTimeout(safetyTimeout);
+                            currentUser = result.user;
+                            isConnectedToFirebase = true;
+                            offlineMode = false;
+                            
+                            // Success UI state
+                            document.getElementById('dbConnectionText').innerText = "ເຊື່ອມຕໍ່ Firebase Online ສຳເລັດ!";
+                            document.getElementById('dbConnectionText').className = "text-[10px] text-emerald-400 mt-1 font-bold";
+                            
+                            enableVerifyButton("ຢືນຢັນຄີ (Verify Key)");
+                        })
+                        .catch((error) => {
+                            console.error("Firebase Anonymous Login Failed, falling back:", error);
+                            clearTimeout(safetyTimeout);
+                            activateOfflineMode("Auth ຫຼົ້ມເຫຼວ - ເປີດໃຊ້ງານໂໝດສຳຮອງ (Offline Mode)");
+                        });
+                }
+            }, 100);
+        });
+
+        function activateOfflineMode(statusText) {
+            offlineMode = true;
+            isConnectedToFirebase = false;
+            
+            document.getElementById('dbConnectionText').innerText = statusText;
+            document.getElementById('dbConnectionText').className = "text-[10px] text-amber-500 mt-1 font-bold animate-pulse";
+            
+            enableVerifyButton("ຢືນຢັນຄີ (Offline Mode)");
+        }
+
+        function enableVerifyButton(buttonText) {
+            const verifyBtn = document.getElementById('btnVerify');
+            verifyBtn.disabled = false;
+            verifyBtn.className = "w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]";
+            verifyBtn.innerHTML = `<i data-lucide="shield-check" class="w-4 h-4"></i> ${buttonText}`;
+            lucide.createIcons();
+        }
+
+        // Custom Notification Box (No native alert)
+        function showToast(message, type = "info") {
+            const toast = document.getElementById('notificationToast');
+            const text = document.getElementById('notificationText');
+            const icon = document.getElementById('notificationIcon');
+            
+            text.innerText = message;
+            if (type === "success") {
+                icon.className = "p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400";
+                icon.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5"></i>`;
+            } else if (type === "error") {
+                icon.className = "p-1.5 rounded-lg bg-rose-500/20 text-rose-400";
+                icon.innerHTML = `<i data-lucide="alert-octagon" class="w-5 h-5"></i>`;
+            } else {
+                icon.className = "p-1.5 rounded-lg bg-indigo-500/20 text-indigo-400";
+                icon.innerHTML = `<i data-lucide="info" class="w-5 h-5"></i>`;
+            }
+            lucide.createIcons();
+            
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // ================= INTEGRATED LICENSE KEY VERIFICATION SYSTEM =================
+        window.verifyLicenseKey = async function() {
+            const enteredKey = document.getElementById('keyInput').value.trim().toUpperCase();
+            
+            if (enteredKey === "") {
+                playDeniedSound();
+                showToast("ກະລຸນາປ້ອນຄີກ່ອນ!", "error");
+                return;
+            }
+
+            // SECRET ADMIN TRIGGER: bypasses all checks to let you manage keys even offline
+            if (enteredKey === "ADMIN" || enteredKey === "LAMMOD") {
+                playBypassSuccess();
+                showToast("ຍິນດີຕ້ອນຮັບ Admin LAMMOD!", "success");
+                
+                document.getElementById('keySystemBox').classList.add('hidden');
+                document.getElementById('adminPanelBox').classList.remove('hidden');
+                
+                if (offlineMode) {
+                    renderAdminKeysListOffline();
+                } else {
+                    startAdminKeysSync();
+                }
+                return;
+            }
+
+            // 1. If Offline Mode is active, check against built-in local bypass keys
+            if (offlineMode) {
+                if (enteredKey in offlineKeys) {
+                    const keyData = offlineKeys[enteredKey];
+                    if (keyData.used) {
+                        playDeniedSound();
+                        showToast("ຄີນີ້ຖືກໃຊ້ງານໄປແລ້ວ!", "error");
+                        return;
+                    }
+                    keyData.used = true;
+                    playBypassSuccess();
+                    showToast("ປົດລັອກສຳເລັດ (Offline Mode)!", "success");
+                    enterMainGame(keyData.duration);
+                } else {
+                    playDeniedSound();
+                    showToast("ບໍ່ພົບຄີນີ້ໃນຖານຂໍ້ມູນສຳຮອງ!", "error");
+                }
+                return;
+            }
+
+            // 2. Online Verification via Firebase Firestore
+            try {
+                // Rule 1: Strict Paths
+                const docRef = window.firestoreUtils.doc(
+                    window.db, 
+                    'artifacts', 
+                    window.appId, 
+                    'public', 
+                    'data', 
+                    'licenseKeys', 
+                    enteredKey
+                );
+
+                const docSnap = await window.firestoreUtils.getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    const keyData = docSnap.data();
+
+                    if (keyData.used) {
+                        playDeniedSound();
+                        showToast("ຄີນີ້ຖືກໃຊ້ງານໄປແລ້ວ!", "error");
+                        return;
+                    }
+
+                    // Update state to Used in Firebase
+                    await window.firestoreUtils.updateDoc(docRef, {
+                        used: true,
+                        usedAt: new Date().toISOString()
+                    });
+
+                    playBypassSuccess();
+                    showToast("ຢືນຢັນຄີສຳເລັດແລ້ວ!", "success");
+                    enterMainGame(keyData.duration);
+
+                } else {
+                    // Fail-safe check: check local offline keys even if database didn't have it
+                    if (enteredKey in offlineKeys) {
+                        const keyData = offlineKeys[enteredKey];
+                        if (keyData.used) {
+                            playDeniedSound();
+                            showToast("ຄີນີ້ຖືກໃຊ້ງານໄປແລ້ວ!", "error");
+                            return;
+                        }
+                        keyData.used = true;
+                        playBypassSuccess();
+                        showToast("ປົດລັອກສຳເລັດ (Bypass)!", "success");
+                        enterMainGame(keyData.duration);
+                    } else {
+                        playDeniedSound();
+                        showToast("ບໍ່ພົບຄີນີ້ໃນລະບົບ!", "error");
+                    }
+                }
+            } catch (error) {
+                console.error("Firestore Verification Error, falling back:", error);
+                // Last ditch safety bypass: Allow fallback keys if firebase throws database error
+                if (enteredKey in offlineKeys) {
+                    const keyData = offlineKeys[enteredKey];
+                    if (keyData.used) {
+                        playDeniedSound();
+                        showToast("ຄີນີ້ຖືກໃຊ້ງານໄປແລ້ວ!", "error");
+                        return;
+                    }
+                    keyData.used = true;
+                    playBypassSuccess();
+                    showToast("ປົດລັອກສຳເລັດ (Fallback Bypass)!", "success");
+                    enterMainGame(keyData.duration);
+                } else {
+                    playDeniedSound();
+                    showToast("ບໍ່ສາມາດເຊື່ອມຕໍ່ Firebase ໄດ້ ແລະ ຄີບໍ່ຖືກຕ້ອງ", "error");
+                }
+            }
+        }
+
+        function enterMainGame(durationLabel) {
+            document.getElementById('keySystemBox').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                document.getElementById('keySystemBox').classList.add('hidden');
+                
+                const selBox = document.getElementById('selectionBox');
+                selBox.classList.remove('hidden');
+                
+                document.getElementById('activeKeyBadge').innerText = `LICENSE: ${durationLabel}`;
+                
+                setTimeout(() => {
+                    selBox.classList.remove('scale-95', 'opacity-0');
+                    selBox.classList.add('scale-100', 'opacity-100');
+                }, 50);
+            }, 300);
+        }
+
+        // ================= INTEGRATED REALTIME ADMIN SYNC LOGIC =================
+        function startAdminKeysSync() {
+            if (!currentUser) return;
+
+            // Rule 1: Strict Paths
+            const collectionRef = window.firestoreUtils.collection(
+                window.db, 
+                'artifacts', 
+                window.appId, 
+                'public', 
+                'data', 
+                'licenseKeys'
+            );
+
+            // Rule 2: Fetch all data with simple query then filter/sort in JS memory
+            adminRealtimeUnsubscribe = window.firestoreUtils.onSnapshot(collectionRef, (snapshot) => {
+                let keysList = [];
+                snapshot.forEach(doc => {
+                    keysList.push(doc.data());
+                });
+
+                keysList.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                document.getElementById('totalKeysCount').innerText = keysList.length;
+                renderAdminKeysList(keysList);
+            }, (error) => {
+                console.error("Firebase Admin Sync error:", error);
+                renderAdminKeysListOffline();
+            });
+        }
+
+        function renderAdminKeysList(keysList) {
+            const container = document.getElementById('keyListContainer');
+            if (keysList.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 text-slate-500 text-xs">
+                        ຍັງບໍ່ມີຄີໃນລະບົບ, ລອງກົດປຸ່ມສ້າງຄີດ້ານຊ້າຍມື!
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = "";
+            keysList.forEach(item => {
+                const div = document.createElement('div');
+                div.className = `p-2.5 rounded-lg border flex justify-between items-center gap-2 text-xs ${
+                    item.used 
+                        ? 'bg-slate-900/20 border-slate-800/40 text-slate-500' 
+                        : 'bg-slate-900/60 border-slate-800 text-slate-200'
+                }`;
+
+                const badgeColor = item.used 
+                    ? 'text-rose-500 bg-rose-500/10 border-rose-500/20' 
+                    : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
+                
+                const badgeText = item.used ? 'Used' : 'Active';
+
+                div.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-bold mono-font tracking-wider select-all ${item.used ? 'line-through text-slate-600' : 'text-slate-100'}">${item.key}</span>
+                            <span class="text-[9px] px-1 py-0.2 rounded border font-bold uppercase ${badgeColor}">${badgeText}</span>
+                        </div>
+                        <p class="text-[9px] text-slate-500 mt-0.5">ປະເພດ: ${item.duration}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${!item.used ? `
+                            <button onclick="copyAdminKeyToClipboard('${item.key}')" class="p-1 bg-indigo-600/10 hover:bg-indigo-600/30 text-indigo-400 border border-indigo-500/20 rounded cursor-pointer">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            </button>
+                        ` : ''}
+                        <button onclick="deleteKeyFromFirebase('${item.key}')" class="p-1 bg-slate-950 hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 border border-slate-800 rounded cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function renderAdminKeysListOffline() {
+            document.getElementById('totalKeysCount').innerText = Object.keys(offlineKeys).length;
+            const keysList = Object.keys(offlineKeys).map(k => ({
+                key: k,
+                duration: offlineKeys[k].duration,
+                used: offlineKeys[k].used,
+                createdAt: new Date().toISOString()
+            }));
+            renderAdminKeysList(keysList);
+            showToast("ເປີດໃຊ້ງານແຜງຄວບຄຸມໃນໂໝດ Offline ສຳຮອງ", "info");
+        }
+
+        // Action: Create Key and write to Firebase Firestore
+        window.createNewLicenseKey = async function() {
+            const prefix = document.getElementById('keyPrefix').value.trim().toUpperCase() || "LAMMOD";
+            const durationDays = document.getElementById('keyDuration').value;
+            
+            const descMap = { "1": "1 Day (ລາຍວັນ)", "7": "7 Days (ລາຍອາທິດ)", "30": "30 Days (ລາຍເດືອນ)" };
+            const labelMap = { "1": "1DAY", "7": "7DAY", "30": "30DAY" };
+
+            const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+            let randStr = "";
+            for (let i = 0; i < 8; i++) {
+                if (i === 4) randStr += "-";
+                randStr += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            
+            const generatedKey = `${prefix}-${labelMap[durationDays]}-${randStr}`;
+
+            // If offline, save locally
+            if (offlineMode) {
+                offlineKeys[generatedKey] = {
+                    duration: descMap[durationDays],
+                    used: false
+                };
+                playSynthSound(1500, 'triangle', 0.1);
+                showToast("ສ້າງຄີສຳເລັດ (ບັນທຶກໃນເຄື່ອງ Offline)!", "success");
+                renderAdminKeysListOffline();
+                return;
+            }
+
+            try {
+                // Rule 1: Strict Paths
+                const docRef = window.firestoreUtils.doc(
+                    window.db, 
+                    'artifacts', 
+                    window.appId, 
+                    'public', 
+                    'data', 
+                    'licenseKeys', 
+                    generatedKey
+                );
+
+                await window.firestoreUtils.setDoc(docRef, {
+                    key: generatedKey,
+                    duration: descMap[durationDays],
+                    durationDays: parseInt(durationDays),
+                    used: false,
+                    createdAt: new Date().toISOString()
+                });
+
+                playSynthSound(1500, 'triangle', 0.1);
+                showToast("ສ້າງຄີ ແລະ ບັນທຶກລົງ Firebase ສຳເລັດ!", "success");
+            } catch (err) {
+                console.error("Create key error, saving locally:", err);
+                offlineKeys[generatedKey] = {
+                    duration: descMap[durationDays],
+                    used: false
+                };
+                showToast("ບັນທຶກລົງ Firebase ບໍ່ໄດ້, ບັນທຶກແບບ Offline ແທນ", "info");
+                renderAdminKeysListOffline();
+            }
+        }
+
+        // Action: Delete Key from actual Firebase
+        window.deleteKeyFromFirebase = async function(key) {
+            playSynthSound(150, 'sawtooth', 0.2);
+            if (!confirm(`ທ່ານແນ່ໃຈບໍ່ທີ່ຈະລຶບຄີ: ${key}?`)) return;
+
+            if (offlineMode || (key in offlineKeys)) {
+                delete offlineKeys[key];
+                showToast("ລຶບຄີສຳຮອງສຳເລັດ!", "success");
+                renderAdminKeysListOffline();
+                return;
+            }
+
+            try {
+                // Rule 1: Strict Paths
+                const docRef = window.firestoreUtils.doc(
+                    window.db, 
+                    'artifacts', 
+                    window.appId, 
+                    'public', 
+                    'data', 
+                    'licenseKeys', 
+                    key
+                );
+
+                await window.firestoreUtils.deleteDoc(docRef);
+                showToast("ລຶບຄີສຳເລັດແລ້ວ!", "success");
+            } catch (err) {
+                console.error("Delete key error:", err);
+                showToast("ເກີດຂໍ້ຜິດພາດໃນການລຶບຄີ", "error");
+            }
+        }
+
+        window.copyAdminKeyToClipboard = function(keyText) {
+            playSynthSound(1200, 'sine', 0.05);
+            const tempInput = document.createElement('input');
+            tempInput.value = keyText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast("ຄັດລອກຄີແລ້ວ!", "success");
+        }
+
+        window.exitAdminPanel = function() {
+            playClickSound();
+            if (adminRealtimeUnsubscribe) {
+                adminRealtimeUnsubscribe(); 
+            }
+            document.getElementById('adminPanelBox').classList.add('hidden');
+            document.getElementById('keyInput').value = "";
+            document.getElementById('keySystemBox').classList.remove('hidden');
+        }
+
+        // Targets initialization
+        const enemies = [];
+        const numEnemies = 5;
+
+        class Enemy {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * (canvas.width - 200) + 100;
+                this.y = Math.random() * (canvas.height - 200) + 100;
+                this.z = Math.random() * 0.5 + 0.5; 
+                this.vx = (Math.random() - 0.5) * 4;
+                this.vy = (Math.random() - 0.5) * 1.5;
+                this.wiggle = Math.random() * 100;
+                this.colorHue = Math.random() * 30 + 340; 
+            }
+
+            update() {
+                this.wiggle += 0.04;
+                this.x += this.vx + Math.sin(this.wiggle) * 1.2;
+                this.y += this.vy;
+
+                if (this.x < 100 || this.x > canvas.width - 100) this.vx *= -1;
+                if (this.y < 150 || this.y > canvas.height - 150) this.vy *= -1;
+            }
+
+            getHeadPos() {
+                const scale = this.z;
+                const headY = this.y - 45 * scale;
+                return { x: this.x, y: headY };
+            }
+
+            draw() {
+                const scale = this.z;
+                const isSelected = lockedTarget === this;
+
+                ctx.beginPath();
+                ctx.ellipse(this.x, this.y + 35 * scale, 20 * scale, 6 * scale, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(this.x - 15 * scale, this.y + 30 * scale);
+                ctx.lineTo(this.x - 20 * scale, this.y - 20 * scale);
+                ctx.lineTo(this.x + 20 * scale, this.y - 20 * scale);
+                ctx.lineTo(this.x + 15 * scale, this.y + 30 * scale);
+                ctx.closePath();
+                ctx.fillStyle = isSelected ? 'rgba(244, 63, 94, 0.85)' : 'rgba(51, 65, 85, 0.75)';
+                ctx.strokeStyle = isSelected ? '#f43f5e' : '#64748b';
+                ctx.lineWidth = 1.5;
+                ctx.fill();
+                ctx.stroke();
+
+                const head = this.getHeadPos();
+                ctx.beginPath();
+                ctx.arc(head.x, head.y, 10 * scale, 0, Math.PI * 2);
+                ctx.fillStyle = isSelected ? '#fda4af' : '#94a3b8';
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.fillRect(head.x - 6 * scale, head.y - 2 * scale, 12 * scale, 3 * scale);
+                ctx.fillStyle = '#ff003c';
+                ctx.fill();
+            }
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function init() {
+            resizeCanvas();
+            enemies.length = 0;
+            for (let i = 0; i < numEnemies; i++) {
+                enemies.push(new Enemy());
+            }
+        }
+
+        // ================= GAME SELECT & FILE SYSTEM LOGIC =================
+        window.selectGame = function(game) {
+            playClickSound();
+            activeGame = game;
+            
+            document.getElementById('selectionBox').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                document.getElementById('selectionBox').classList.add('hidden');
+                
+                const fileBox = document.getElementById('fileSelectorBox');
+                fileBox.classList.remove('hidden');
+                setTimeout(() => {
+                    fileBox.classList.remove('scale-95', 'opacity-0');
+                    fileBox.classList.add('scale-100', 'opacity-100');
+                }, 50);
+
+                document.getElementById('fileSelectorDesc').innerText = `ກະລຸນາເລືອກໄຟລ໌ Config ເພື່ອເລີ່ມຕົ້ນລະບົບ ${game}`;
+                document.getElementById('selectedGameLabel').innerText = `GAME: ${game}`;
+            }, 300);
+        }
+
+        window.backToGameSelect = function() {
+            playClickSound();
+            const fileBox = document.getElementById('fileSelectorBox');
+            fileBox.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                fileBox.classList.add('hidden');
+                
+                const selBox = document.getElementById('selectionBox');
+                selBox.classList.remove('hidden');
+                setTimeout(() => {
+                    selBox.classList.remove('scale-95', 'opacity-0');
+                    selBox.classList.add('scale-100', 'opacity-100');
+                }, 50);
+            }, 300);
+        }
+
+        window.triggerFileSelect = function() {
+            playClickSound();
+            document.getElementById('fileInput').click();
+        }
+
+        window.handleFileChange = function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                selectedFileName = file.name;
+                document.getElementById('fileNameDisplay').innerText = `ໄຟລ໌ທີ່ເລືອກ: ${file.name}`;
+                document.getElementById('fileNameDisplay').className = "text-sm font-bold text-emerald-400";
+                playBypassSuccess();
+                
+                setTimeout(() => {
+                    startLoadingSequence();
+                }, 1000);
+            }
+        }
+
+        window.useDefaultConfig = function() {
+            playClickSound();
+            selectedFileName = "Default_Bypass_v1.cfg";
+            document.getElementById('fileNameDisplay').innerText = `ກຳລັງສ້າງ: ${selectedFileName}`;
+            document.getElementById('fileNameDisplay').className = "text-sm font-bold text-amber-400";
+            playBypassSuccess();
+            
+            setTimeout(() => {
+                startLoadingSequence();
+            }, 1000);
+        }
+
+        // ================= INJECTION ENGINE (BOOT PROCESS) =================
+        function startLoadingSequence() {
+            const fileBox = document.getElementById('fileSelectorBox');
+            fileBox.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                fileBox.classList.add('hidden');
+                
+                const loaderBox = document.getElementById('loaderBox');
+                loaderBox.classList.remove('hidden');
+                
+                const tag = document.getElementById('targetGameTag');
+                tag.innerText = activeGame;
+                if(activeGame === 'FFMAX') {
+                    tag.className = "text-xs font-black px-2 py-0.5 rounded bg-purple-500/20 text-purple-400 border border-purple-500/30 mono-font";
+                    document.getElementById('panelTitle').innerText = "FFMAX VIP MENU v1.8.8";
+                } else {
+                    tag.className = "text-xs font-black px-2 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30 mono-font";
+                    document.getElementById('panelTitle').innerText = "FF VIP MENU v1.8.8";
+                }
+
+                runBootSequence();
+            }, 300);
+        }
+
+        function runBootSequence() {
+            const logs = [
+                { text: "> Initializing Cheat Engine Core...", delay: 200 },
+                { text: `> Target Game Detected: ${activeGame}`, delay: 500 },
+                { text: `> Loading Config File: ${selectedFileName}... [SUCCESS]`, delay: 800 },
+                { text: "> Hooking game process memory...", delay: 1100 },
+                { text: "> Injecting Bypass Anti-Cheat codes...", delay: 1500 },
+                { text: "> Security Check: BYPASS [SUCCESSFUL]", delay: 1900 },
+                { text: "> Setting up Head Vector-tracking calculations...", delay: 2200 },
+                { text: "> Loading LERP Smoothing matrices (88% - 97%)...", delay: 2500 },
+                { text: "> INJECTION COMPLETED! Panel Ready.", delay: 2800 }
+            ];
+
+            const consoleEl = document.getElementById('terminalConsole');
+            const topBar = document.getElementById('topLoadingBar');
+            const mainBar = document.getElementById('mainProgressBar');
+            const progressPercent = document.getElementById('progressPercent');
+            const progressStatus = document.getElementById('progressStatus');
+
+            logs.forEach(log => {
+                setTimeout(() => {
+                    const p = document.createElement('p');
+                    p.innerHTML = log.text;
+                    if(log.text.includes('SUCCESSFUL') || log.text.includes('COMPLETED') || log.text.includes('[SUCCESS]')) {
+                        p.className = "text-emerald-400 font-bold";
+                        playBypassSuccess();
+                    } else {
+                        p.className = "text-indigo-300";
+                        playBypassLoadingBeep(600 + log.delay / 5);
+                    }
+                    consoleEl.appendChild(p);
+                    consoleEl.scrollTop = consoleEl.scrollHeight;
+                }, log.delay);
+            });
+
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 1;
+                topBar.style.width = `${progress}%`;
+                mainBar.style.width = `${progress}%`;
+                progressPercent.innerText = `${progress}%`;
+
+                if (progress < 25) {
+                    progressStatus.innerText = "ກຳລັງອ່ານໄຟລ໌ Config...";
+                } else if (progress < 50) {
+                    progressStatus.innerText = "ກຳລັງເປີດໃຊ້ງານ Bypass Security...";
+                } else if (progress < 75) {
+                    progressStatus.innerText = "ກຳລັງເຊື່ອມຕໍ່ Memory Hook...";
+                } else {
+                    progressStatus.innerText = "ສຳເລັດການຕິດຕັ້ງ!";
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        const overlay = document.getElementById('startupOverlay');
+                        overlay.classList.add('transition-all', 'duration-500', 'opacity-0', 'pointer-events-none');
+                        
+                        const modPanel = document.getElementById('modPanel');
+                        modPanel.classList.remove('hidden');
+                        
+                        setTimeout(() => {
+                            overlay.remove();
+                        }, 500);
+                    }, 400);
+                }
+            }, 30);
+        }
+
+        // ================= IN-GAME MOD MENU ACTION =================
+        window.triggerPresetFileSelect = function(strength, label, buttonId) {
+            playClickSound();
+            pendingStrength = strength;
+            pendingLabel = label;
+            pendingBtnId = buttonId;
+            
+            document.getElementById('presetFileInput').click();
+        }
+
+        window.handlePresetFileSelected = function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const syncPopup = document.getElementById('configSyncPopup');
+                const syncTitle = document.getElementById('syncTitle');
+                const syncFileName = document.getElementById('syncFileName');
+                const syncTerminal = document.getElementById('syncTerminal');
+                
+                syncTitle.innerText = `SYNCING ${pendingStrength * 100}% CONFIG`;
+                syncFileName.innerText = `FILE: ${file.name}`;
+                syncTerminal.innerHTML = `<p class="text-slate-500">&gt; File loaded: ${file.name}</p>`;
+                
+                syncPopup.classList.remove('hidden');
+                playSynthSound(500, 'triangle', 0.1);
+
+                const syncLogs = [
+                    { text: `> Extracting Aim parameters...`, delay: 300, sound: 700 },
+                    { text: `> Recalculating LERP Interpolation to ${pendingStrength}...`, delay: 700, sound: 900 },
+                    { text: `> Rewriting Memory address mapping...`, delay: 1100, sound: 1100 },
+                    { text: `> Bypassing Integrity Check [OK]`, delay: 1500, sound: 1400 },
+                    { text: `> Apply Config successfully!`, delay: 1800, sound: 'success' }
+                ];
+
+                syncLogs.forEach(log => {
+                    setTimeout(() => {
+                        const p = document.createElement('p');
+                        p.innerHTML = log.text;
+                        if (log.text.includes('[OK]') || log.text.includes('successfully')) {
+                            p.className = "text-emerald-400 font-bold";
+                        } else {
+                            p.className = "text-slate-300";
+                        }
+                        syncTerminal.appendChild(p);
+                        syncTerminal.scrollTop = syncTerminal.scrollHeight;
+                        
+                        if (log.sound === 'success') {
+                            playBypassSuccess();
+                        } else {
+                            playSynthSound(log.sound, 'sine', 0.08);
+                        }
+                    }, log.delay);
+                });
+
+                setTimeout(() => {
+                    syncPopup.classList.add('hidden');
+                    applyStrengthPreset(pendingStrength, pendingLabel, pendingBtnId);
+                }, 2200);
+            }
+        }
+
+        function applyStrengthPreset(value, text, buttonId) {
+            strengthValue = value;
+            smoothSlider.value = value;
+            smoothVal.innerText = value.toFixed(2);
+            strengthText.innerText = text;
+            
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.className = "preset-btn py-1.5 px-2 text-[11px] rounded font-bold border bg-slate-800 border-slate-700 text-slate-400";
+            });
+            
+            document.getElementById(buttonId).className = "preset-btn py-1.5 px-2 text-[11px] rounded font-bold border bg-indigo-600/20 border-indigo-500/50 text-indigo-300";
+        }
+
+        // Setup Draggable Panel
+        const panel = document.getElementById('modPanel');
+        const panelHeader = document.getElementById('panelHeader');
+        let activeDrag = false;
+        let currentX;
+        let currentY;
+        let initialX;
+        let initialY;
+        let xOffset = 0;
+        let yOffset = 0;
+
+        panelHeader.addEventListener('mousedown', dragStart);
+        window.addEventListener('mouseup', dragEnd);
+        window.addEventListener('mousemove', drag);
+
+        panelHeader.addEventListener('touchstart', dragStart, { passive: true });
+        window.addEventListener('touchend', dragEnd, { passive: true });
+        window.addEventListener('touchmove', drag, { passive: false });
+
+        function dragStart(e) {
+            if (e.type === "touchstart") {
+                initialX = e.touches[0].clientX - xOffset;
+                initialY = e.touches[0].clientY - yOffset;
+            } else {
+                initialX = e.clientX - xOffset;
+                initialY = e.clientY - yOffset;
+            }
+            if (e.target === panelHeader || panelHeader.contains(e.target)) {
+                activeDrag = true;
+                playClickSound();
+            }
+        }
+
+        function drag(e) {
+            if (activeDrag) {
+                if (e.type === "touchmove") e.preventDefault();
+                
+                if (e.type === "touchmove") {
+                    currentX = e.touches[0].clientX - initialX;
+                    currentY = e.touches[0].clientY - initialY;
+                } else {
+                    currentX = e.clientX - initialX;
+                    currentY = e.clientY - initialY;
+                }
+
+                xOffset = currentX;
+                yOffset = currentY;
+
+                panel.style.transform = `translate(${currentX}px, ${currentY}px)`;
+            }
+        }
+
+        function dragEnd() {
+            activeDrag = false;
+        }
+
+        window.togglePanelMinimal = function() {
+            playClickSound();
+            const body = document.getElementById('panelBody');
+            const icon = document.getElementById('toggleIcon');
+            if (isMinimal) {
+                body.style.display = 'block';
+                icon.setAttribute('data-lucide', 'minus');
+                isMinimal = false;
+            } else {
+                body.style.display = 'none';
+                icon.setAttribute('data-lucide', 'plus');
+                isMinimal = true;
+            }
+            lucide.createIcons();
+        };
+
+        const aimToggle = document.getElementById('aimToggle');
+        aimToggle.addEventListener('change', (e) => {
+            playClickSound();
+            aimActive = e.target.checked;
+        });
+
+        const smoothSlider = document.getElementById('smoothSlider');
+        const smoothVal = document.getElementById('smoothVal');
+        const strengthText = document.getElementById('strengthText');
+
+        smoothSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            strengthValue = val;
+            smoothVal.innerText = val.toFixed(2);
+            
+            let label = "Custom";
+            if (val >= 0.95) label = `${Math.round(val*100)}% (Rage!)`;
+            else if (val >= 0.90) label = `${Math.round(val*100)}% (Medium)`;
+            else label = `${Math.round(val*100)}% (Smooth)`;
+            strengthText.innerText = label;
+            
+            if (Math.round(val * 100) % 5 === 0) {
+                playSynthSound(400 + val * 200, 'sine', 0.02);
+            }
+        });
+
+        function handlePointerMove(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            const panelBounds = panel.getBoundingClientRect();
+            const isOverPanel = (
+                clientX >= panelBounds.left &&
+                clientX <= panelBounds.right &&
+                clientY >= panelBounds.top &&
+                clientY <= panelBounds.bottom
+            );
+
+            const isStartupVisible = !document.getElementById('startupOverlay').classList.contains('hidden');
+            const isSyncVisible = !document.getElementById('configSyncPopup').classList.contains('hidden');
+
+            if (!isOverPanel && !isStartupVisible && !isSyncVisible) {
+                mouseX = clientX - rect.left;
+                mouseY = clientY - rect.top;
+            }
+        }
+
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('touchmove', handlePointerMove, { passive: true });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.closest('#modPanel') || e.target.closest('#startupOverlay') || e.target.closest('#configSyncPopup')) return; 
+            if (e.button === 0) {
+                isMouseDown = true;
+                playSynthSound(250, 'sawtooth', 0.08); 
+            }
+        });
+        window.addEventListener('mouseup', () => isMouseDown = false);
+        window.addEventListener('touchstart', (e) => {
+            if (e.target.closest('#modPanel') || e.target.closest('#startupOverlay') || e.target.closest('#configSyncPopup')) return;
+            isMouseDown = true;
+            playSynthSound(250, 'sawtooth', 0.08);
+        });
+        window.addEventListener('touchend', () => isMouseDown = false);
+
+        function distance(x1, y1, x2, y2) {
+            return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+        }
+
+        function loop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.4)';
+            ctx.lineWidth = 1;
+            const gridSize = 40;
+            for (let x = 0; x < canvas.width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y); ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+
+            enemies.forEach(enemy => enemy.update());
+
+            let bestTarget = null;
+            let closestDist = Infinity;
+
+            enemies.forEach(enemy => {
+                const headPos = enemy.getHeadPos();
+                const dist = distance(mouseX, mouseY, headPos.x, headPos.y);
+                if (dist < lockDistance && dist < closestDist) {
+                    closestDist = dist;
+                    bestTarget = enemy;
+                }
+            });
+
+            if (aimActive && isMouseDown && bestTarget) {
+                lockedTarget = bestTarget;
+                const headPoint = bestTarget.getHeadPos();
+                
+                mouseX += (headPoint.x - mouseX) * strengthValue;
+                mouseY += (headPoint.y - mouseY) * strengthValue;
+
+                document.getElementById('p-target').innerText = `LOCKED (HEAD)`;
+                document.getElementById('p-target').className = "text-rose-500 font-bold mono-font";
+            } else {
+                lockedTarget = null;
+                document.getElementById('p-target').innerText = "SEARCHING...";
+                document.getElementById('p-target').className = "text-slate-500 font-bold mono-font";
+            }
+
+            enemies.forEach(enemy => enemy.draw());
+
+            ctx.beginPath();
+            ctx.arc(mouseX, mouseY, 4, 0, Math.PI * 2);
+            ctx.fillStyle = isMouseDown ? '#f43f5e' : '#6366f1';
+            ctx.fill();
+
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = isMouseDown ? '#f43f5e' : '#818cf8';
+            ctx.beginPath();
+            ctx.moveTo(mouseX, mouseY - 12); ctx.lineTo(mouseX, mouseY - 6);
+            ctx.moveTo(mouseX, mouseY + 6); ctx.lineTo(mouseX, mouseY + 12);
+            ctx.moveTo(mouseX - 12, mouseY); ctx.lineTo(mouseX - 6, mouseY);
+            ctx.moveTo(mouseX + 6, mouseY); ctx.lineTo(mouseX + 12, mouseY);
+            ctx.stroke();
+
+            if (isMouseDown && lockedTarget) {
+                const headPoint = lockedTarget.getHeadPos();
+                ctx.beginPath();
+                ctx.moveTo(mouseX, mouseY);
+                ctx.lineTo(headPoint.x, headPoint.y);
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        
+        init();
+        loop();
+    </script>
+</body>
+</html>
